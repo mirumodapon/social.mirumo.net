@@ -2,20 +2,27 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getCollection, render } from 'astro:content';
 import PostAbstract from '../../components/PostAbstract.astro';
+import Comment from '../../components/Comment.astro';
 
 export async function getStaticPaths() {
   const posts = await getCollection('posts');
-  // Only generate detail pages for posts that have body content
-  return posts
-    .filter((post) => !!post.body?.trim())
-    .map((post) => ({
-      params: { id: post.id },
-      props: { post },
-    }));
+  const postIds = new Set(posts.map((post) => post.id));
+  const orphans = (await getCollection('comments')).filter((c) => !postIds.has(c.data.post.id));
+  if (orphans.length > 0) {
+    throw new Error(`Comments reference missing posts: ${orphans.map((c) => `${c.id} → ${c.data.post.id}`).join(', ')}`);
+  }
+  return posts.map((post) => ({
+    params: { id: post.id },
+    props: { post },
+  }));
 }
 
 const { post } = Astro.props;
 const { Content } = await render(post);
+const hasBody = !!post.body?.trim();
+const comments = (await getCollection('comments'))
+  .filter((c) => c.data.post.id === post.id)
+  .sort((a, b) => new Date(a.data.date).getTime() - new Date(b.data.date).getTime());
 const allPosts = await getCollection('posts');
 const users = await getCollection('users');
 const postUser = users.find((u) => u.data.handle === post.data.handle);
@@ -93,11 +100,13 @@ const avatarLetter = post.data.author.charAt(0).toUpperCase();
       )}
     </div>
 
-    <PostAbstract content={post.data.abstract} wrapperClass="post-text post-abstract" />
+    <PostAbstract content={post.data.abstract} wrapperClass={hasBody ? 'post-text post-abstract' : 'post-text'} />
 
-    <div class="post-text">
-      <Content />
-    </div>
+    {hasBody && (
+      <div class="post-text">
+        <Content />
+      </div>
+    )}
 
     {post.data.tags && post.data.tags.length > 0 && (
       <div class="post-tags" style="margin: 12px 0;">
@@ -138,7 +147,19 @@ const avatarLetter = post.data.author.charAt(0).toUpperCase();
     <div class="post-timestamp">
       <time class="full-date" datetime={post.data.date}></time>
     </div>
+
+    <div class="post-stats">
+      <span><strong>{comments.length}</strong> 則留言</span>
+    </div>
   </article>
+
+  <section id="comments" class="comments">
+    {comments.length > 0 ? (
+      comments.map((comment) => <Comment comment={comment} replyTo={post.data.handle} />)
+    ) : (
+      <p class="comments-empty">還沒有留言</p>
+    )}
+  </section>
 </BaseLayout>
 
 <script>
@@ -169,5 +190,22 @@ const avatarLetter = post.data.author.charAt(0).toUpperCase();
   }
   a.post-author-info:hover .post-author {
     text-decoration: underline;
+  }
+  .post-stats {
+    color: var(--text-secondary);
+    font-size: 15px;
+    padding: 16px 0 0;
+    border-top: 1px solid var(--border-color);
+  }
+  .post-stats strong {
+    color: var(--text-primary);
+  }
+  .post-detail {
+    border-bottom: 1px solid var(--border-color);
+  }
+  .comments-empty {
+    color: var(--text-secondary);
+    text-align: center;
+    padding: 32px 16px;
   }
 </style>

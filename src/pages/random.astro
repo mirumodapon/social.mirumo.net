@@ -34,7 +34,6 @@ const pagePosts = shuffledPosts.slice(0, RANDOM_PAGE_SIZE);
       abstract={post.data.abstract}
       date={post.data.date}
       tags={post.data.tags}
-      hasContent={!!post.body?.trim()}
     />
   ))}
 

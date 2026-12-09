@@ -10,12 +10,12 @@ interface Props {
   abstract: string;
   date: string;
   tags?: string[];
-  hasContent: boolean;
 }
 
-const { id, author, handle, avatar: postAvatar, abstract: abstractText, date, tags, hasContent } = Astro.props;
+const { id, author, handle, avatar: postAvatar, abstract: abstractText, date, tags } = Astro.props;
 
 const users = await getCollection('users');
+const commentCount = (await getCollection('comments')).filter((c) => c.data.post.id === id).length;
 const postUser = users.find((u) => u.data.handle === handle);
 const hasUserProfile = !!postUser;
 const avatar = (postAvatar === 'auto' && postUser) ? postUser.data.avatar : postAvatar;
@@ -28,9 +28,9 @@ const avatarLetter = author.charAt(0).toUpperCase();
 const Tag = 'div';
 ---
 
-<Tag 
-  onclick={hasContent ? `location.href='/post/${id}'` : undefined} 
-  class:list={['post-card', { clickable: hasContent }]}
+<Tag
+  onclick={`location.href='/post/${id}'`}
+  class="post-card clickable"
 >
   {hasUserProfile ? (
     <a href={`/user/${handle}`} class="post-avatar" onclick="event.stopPropagation();">
@@ -71,7 +71,7 @@ const Tag = 'div';
     <PostAbstract
       content={abstractText}
       wrapperClass="post-text"
-      stopLinkPropagation={hasContent}
+      stopLinkPropagation={true}
     />
     {tags && tags.length > 0 && (
       <div class="post-tags">
@@ -86,6 +86,12 @@ const Tag = 'div';
         ))}
       </div>
     )}
+    <div class="post-actions">
+      <a href={`/post/${id}#comments`} class="post-action" onclick="event.stopPropagation();" aria-label={`${commentCount} 則留言`}>
+        <i class="ti ti-message-circle"></i>
+        {commentCount > 0 && <span>{commentCount}</span>}
+      </a>
+    </div>
   </div>
 </Tag>
 
@@ -125,5 +131,30 @@ const Tag = 'div';
   }
   a.post-handle:hover {
     text-decoration: underline;
+  }
+  .post-actions {
+    display: flex;
+    margin-top: 8px;
+  }
+  .post-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    transition: color 0.15s;
+  }
+  .post-action i {
+    font-size: 18px;
+    padding: 4px;
+    margin: -4px;
+    border-radius: 50%;
+    transition: background 0.15s;
+  }
+  .post-action:hover {
+    color: var(--accent);
+  }
+  .post-action:hover i {
+    background: var(--accent-alpha-12);
   }
 </style>

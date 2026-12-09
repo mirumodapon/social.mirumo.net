@@ -1,0 +1,81 @@
+---
+import { getCollection, render, type CollectionEntry } from 'astro:content';
+
+interface Props {
+  comment: CollectionEntry<'comments'>;
+  replyTo: string;
+}
+
+const { comment, replyTo } = Astro.props;
+const { author, handle, avatar: commentAvatar, date } = comment.data;
+const { Content } = await render(comment);
+
+const users = await getCollection('users');
+const user = users.find((u) => u.data.handle === handle);
+const avatar = (commentAvatar === 'auto' && user) ? user.data.avatar : commentAvatar;
+const isImage = avatar.startsWith('http') || avatar.startsWith('/');
+
+const avatarColors = ['#1d9bf0', '#f91880', '#00ba7c', '#ffd400', '#7856ff', '#f97316'];
+const avatarColor = avatarColors[author.charCodeAt(0) % avatarColors.length];
+const avatarLetter = author.charAt(0).toUpperCase();
+const AvatarTag = user ? 'a' : 'div';
+const NameTag = user ? 'a' : 'span';
+const profileHref = user ? `/user/${handle}` : undefined;
+---
+
+<div class="post-card comment" id={`comment-${comment.id.replace(/[^\w-]/g, '-')}`}>
+  <AvatarTag href={profileHref} class="post-avatar">
+    {isImage ? (
+      <img src={avatar} alt={author} />
+    ) : (
+      <div class="avatar-placeholder" style={`background:${avatarColor}`}>
+        {avatar === 'auto' ? avatarLetter : avatar}
+      </div>
+    )}
+  </AvatarTag>
+  <div class="post-body">
+    <div class="post-header">
+      <NameTag href={profileHref} class="post-author">{author}</NameTag>
+      <NameTag href={profileHref} class="post-handle">@{handle}</NameTag>
+      <time class="post-date comment-date" datetime={date}></time>
+    </div>
+    <div class="comment-reply-to">回覆 <span>@{replyTo}</span></div>
+    <div class="post-text">
+      <Content />
+    </div>
+  </div>
+</div>
+
+<script>
+  function formatDate(dateStr: string) {
+    const d = new Date(dateStr);
+    const hours = Math.floor((Date.now() - d.getTime()) / (1000 * 60 * 60));
+    if (hours < 1) return '剛剛';
+    if (hours < 24) return `${hours}小時`;
+    const days = Math.floor(hours / 24);
+    if (days < 7) return `${days}天`;
+    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+  }
+
+  document.querySelectorAll<HTMLTimeElement>('time.comment-date[datetime]').forEach((el) => {
+    el.textContent = formatDate(el.getAttribute('datetime')!);
+  });
+</script>
+
+<style>
+  .comment-reply-to {
+    color: var(--text-secondary);
+    font-size: 14px;
+    margin-top: 2px;
+  }
+  .comment-reply-to span {
+    color: var(--accent);
+  }
+  a.post-avatar:hover {
+    opacity: 0.85;
+  }
+  a.post-author:hover,
+  a.post-handle:hover {
+    text-decoration: underline;
+  }
+</style>

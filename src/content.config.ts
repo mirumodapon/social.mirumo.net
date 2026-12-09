@@ -1,4 +1,4 @@
-import { defineCollection, z } from 'astro:content';
+import { defineCollection, reference, z } from 'astro:content';
 import { glob } from 'astro/loaders';
 
 const posts = defineCollection({
@@ -35,4 +35,19 @@ const users = defineCollection({
   }),
 });
 
-export const collections = { posts, users };
+const comments = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/comments' }),
+  schema: z.object({
+    // YAML parses unquoted ids like 2026-12-09 as dates; turn them back into the post id
+    post: z.preprocess(
+      (value) => (value instanceof Date ? value.toISOString().slice(0, 10) : value),
+      reference('posts'),
+    ),
+    author: z.string(),
+    handle: z.string(),
+    avatar: z.string().default('auto'),
+    date: z.string(),
+  }),
+});
+
+export const collections = { posts, users, comments };
